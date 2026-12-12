@@ -470,6 +470,12 @@ const SITE_FONTS = `<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="preload" href="/fonts/heebo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:'Heebo';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/heebo-hebrew.woff2) format('woff2');unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}@font-face{font-family:'Heebo';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/heebo-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}</style>`;
 
+// Google Analytics + lead tracking for every generated page (products, guides, /profiles/).
+// Same deferred GA load as the hand-written pages, plus one capture-phase listener that reports
+// every WhatsApp / phone link click as a GA4 event — the conversions Google Ads optimises for.
+const SITE_TRACKING = `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.addEventListener('load',function(){(window.requestIdleCallback||function(fn){setTimeout(fn,2000)})(function(){var s=document.createElement('script');s.async=1;s.src='https://www.googletagmanager.com/gtag/js?id=G-0EFYL6ZDMW';document.head.appendChild(s);gtag('js',new Date());gtag('config','G-0EFYL6ZDMW');})});</script>
+<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'',w=/wa\\.me\\/|api\\.whatsapp\\.com|^whatsapp:/.test(h);if(!w&&h.indexOf('tel:')!==0)return;gtag('event',w?'whatsapp_click':'phone_click',{link_location:a.getAttribute('data-track')||(a.classList.contains('wa-float')?'float':a.closest('footer')?'footer':a.closest('header,nav')?'header':'page'),product_id:a.getAttribute('data-product')||undefined,page_path:location.pathname});},true);</script>`;
+
 const SITE_HEADER = `<header class="nav"><div class="nav-in">
   <a class="logo" href="/"><b>LED</b><span>LINK</span></a>
   <nav class="nav-links" aria-label="ניווט ראשי">
@@ -552,6 +558,7 @@ function buildProductPage(p) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="image" href="${imgUrl}" fetchpriority="high">
 ${SITE_FONTS}
+${SITE_TRACKING}
 <script type="application/ld+json">${ld(productSchema)}</script>
 <script type="application/ld+json">${ld(breadcrumbSchema)}</script>
 <style>${SITE_CSS}</style>
@@ -759,6 +766,7 @@ function buildGuidePage(g) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://images.unsplash.com">
 ${SITE_FONTS}
+${SITE_TRACKING}
 <script type="application/ld+json">${ld(articleSchema)}</script>
 <script type="application/ld+json">${ld(breadcrumbSchema)}</script>
 <style>${SITE_CSS}${GUIDE_CSS}</style>
@@ -915,6 +923,7 @@ function buildProfilePage(pg) {
 <meta property="og:site_name" content="LEDLink">
 <meta name="twitter:card" content="summary_large_image">
 ${SITE_FONTS}
+${SITE_TRACKING}
 ${schemas.map(o => `<script type="application/ld+json">${ld(o)}</script>`).join('\n')}
 <style>${SITE_CSS}${GUIDE_CSS}${PROFILE_CSS}</style>
 </head>

@@ -313,7 +313,7 @@ export default function ProductModal({ product: initialProduct, variants, onClos
             <a href={`https://wa.me/97286326059?text=${encodeURIComponent('שלום LEDLink, אשמח לקבל מחיר עבור: ' + product.name + ' (מק"ט: ' + product.id + ')')}`}
               target="_blank" rel="noopener noreferrer" className="btn-gold"
               style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, textDecoration: 'none' }}
-              onClick={() => trackEvent('whatsapp_click', { product_id: product.id, product_name: product.name })}>
+              data-track="product_modal" data-product={product.id}>
               {Icons.wa} בקש מחיר
             </a>
             <button onClick={copyLink} className="btn-outline"
