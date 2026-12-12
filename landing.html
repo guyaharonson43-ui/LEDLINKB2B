@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-0EFYL6ZDMW"></script>
+  <!-- Lead tracking: every WhatsApp / phone link on the page reports one GA4 event (capture phase, so modals that stop propagation are covered too) -->
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'',w=/wa\.me\/|api\.whatsapp\.com|^whatsapp:/.test(h);if(!w&&h.indexOf('tel:')!==0)return;gtag('event',w?'whatsapp_click':'phone_click',{link_location:a.getAttribute('data-track')||(a.classList.contains('wa-float')?'float':a.closest('footer')?'footer':a.closest('header,nav')?'header':'page'),product_id:a.getAttribute('data-product')||undefined,page_path:location.pathname});},true);</script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
@@ -540,18 +542,15 @@
       const phone = document.getElementById('f-phone').value.trim();
       const msg = document.getElementById('f-msg').value.trim();
       if (!name || !phone) { alert('נא למלא שם וטלפון'); return; }
-      if (typeof gtag === 'function') gtag('event', 'generate_lead', { lead_source: 'whatsapp_form' });
+      if (typeof gtag === 'function') {
+        gtag('event', 'generate_lead', { lead_source: 'whatsapp_form' });
+        // the form opens WhatsApp with window.open, not a link — report it like every other WhatsApp click
+        gtag('event', 'whatsapp_click', { link_location: 'landing_form', page_path: location.pathname });
+      }
       const text = `שלום, אני ${name} (${phone}).\nאני מעוניין בהצעת מחיר לפרופילי LED / גופי תאורה.${msg ? '\n\n' + msg : ''}`;
       window.open('https://wa.me/97286326059?text=' + encodeURIComponent(text), '_blank');
     }
-
-    document.querySelectorAll('a.wa-float, a[href^="tel:"]').forEach(function(el){
-      el.addEventListener('click', function(){
-        if (typeof gtag !== 'function') return;
-        const source = el.classList.contains('wa-float') ? 'whatsapp_float' : 'phone_click';
-        gtag('event', 'generate_lead', { lead_source: source });
-      });
-    });
+    // the floating WhatsApp button and tel: links are reported by the lead-tracking listener in <head>
   </script>
 
 </body>
