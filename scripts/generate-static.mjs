@@ -623,20 +623,148 @@ for (const p of products) {
   const m = /^ledlink-(\d+)$/.exec(p.id);
   if (m && !PRODUCT_REDIRECTS[m[1]]) PRODUCT_REDIRECTS[m[1]] = p.id;
 }
-for (const [from, to] of Object.entries(PRODUCT_REDIRECTS)) {
-  const target = products.find(p => p.id === to);
-  if (!target) { console.warn(`generate-static: WARNING — redirect target ${to} not found`); continue; }
-  const url = canonicalUrl(target);
-  const dir = join(productDir, from);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), `<!DOCTYPE html>
+function redirectPage(url, title) {
+  return `<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="UTF-8">
 <meta http-equiv="refresh" content="0;url=${url}">
 <link rel="canonical" href="${url}">
 <meta name="robots" content="noindex">
-<title>${escHtml(displayName(target))} | LEDLink</title>
-</head><body><p><a href="${url}">${escHtml(displayName(target))}</a></p></body></html>`, 'utf8');
+<title>${escHtml(title)} | LEDLink</title>
+</head><body><p><a href="${url}">${escHtml(title)}</a></p></body></html>`;
 }
+for (const [from, to] of Object.entries(PRODUCT_REDIRECTS)) {
+  const target = products.find(p => p.id === to);
+  if (!target) { console.warn(`generate-static: WARNING — redirect target ${to} not found`); continue; }
+  const dir = join(productDir, from);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'index.html'), redirectPage(canonicalUrl(target), displayName(target)), 'utf8');
+}
+
+// ── 7a-2. Legacy URLs that Search Console reports as 404 ────────────────────
+// Pages of the old WordPress site and products removed from the catalog.
+// Each one points at the closest page that still exists: the same model in
+// another colour, the replacing product, or its catalog category.
+// A path ending in "/" becomes {path}/index.html; any other path is written
+// as-is. Query strings (/shop/?filter_…) are served by the same file.
+const CAT = tab => `/catalog.html?tab=${encodeURIComponent(tab)}`;
+const T_PROFILES = CAT('פרופילים'), T_STRIPS = CAT('סטריפ LED');
+const T_DRIVERS = CAT('דרייברים'), T_LIGHTING = CAT('גופי תאורה');
+const P = id => `/product/${id}/`;
+
+const LEGACY_REDIRECTS = {
+  // Old WordPress pages
+  '/home.html': '/',
+  '/author/ledlink-admin/': '/',
+  '/shop/': '/catalog.html',
+  '/shop/page/2/': '/catalog.html',
+  '/lighting.html': T_LIGHTING,
+  '/product/argo/feed/': '/catalog.html',
+  '/product-category/גופי-תאורה/ליניארים/': T_LIGHTING,
+  '/product-category/גופי-תאורה/תאורה/': T_LIGHTING,
+  '/product-category/רכיבים/אינטרפייס-עמעום/': T_DRIVERS,
+  '/product-category/רכיבים/ממירים/': T_DRIVERS,
+  '/product-category/רכיבים/power-supply/': T_DRIVERS,
+  '/product-category/רכיבים/led-strip/': T_STRIPS,
+  '/product-category/רכיבים/פרופיל-צמוד-תליה/': T_PROFILES,
+  // Old WordPress products with a direct successor
+  '/product/3535/': P('ledlink-3535p'),
+  '/product/qlt-slim60/': P('qlt-slimbox60'),
+  '/product/סטריפ-side-נאון/': P('ledlink-neon-side'),
+  '/product/סטריפ-לד-15וואט/': P('ledlink-strip-15w'),
+  '/product/סטריפ-לד-ip20-15w-24v-dob/': P('ledlink-strip-dob'),
+  // Discontinued profiles and strips
+  '/product/2010/': T_PROFILES, '/product/3020/': T_PROFILES,
+  '/product/3540/': T_PROFILES, '/product/3030-פינתי/': T_PROFILES,
+  '/product/טיובה-30/': T_PROFILES, '/product/קפיץ-לשקוע/': T_PROFILES,
+  '/product/ledlink-2010/': T_PROFILES, '/product/ledlink-3020/': T_PROFILES,
+  '/product/ledlink-irgul3528/': T_STRIPS, '/product/ledlink-strip-50w/': T_STRIPS,
+  '/product/שרוול-סיליקום-לאיטום-10ממ/': T_STRIPS,
+  // Old drivers (Mean Well / QLT models no longer listed)
+  ...Object.fromEntries([
+    'meanwell-50w', 'meanwell-75w-2', 'meanwell-150w', 'pbt200-dimmable-24v-triac',
+    'qlt-200w-dali-push-1-10', 'qlt-60w-multicurrent-dali-push', 'qlt-brick-300w-ip65',
+    'qlt-1250-2500ma-multicurrent-triac', 'qlt-driver-10-5w-constant-current-2',
+  ].map(s => [P(s), T_DRIVERS])),
+  // Old Qualiko fixtures
+  ...Object.fromEntries([
+    'beat', 'diagonal', 'floor', 'frame', 'logos', 'magnetic-linear-grille-lens',
+    'neos', 'oblo', 'slide', 'snap', 'led-panel-60x60-120-dali',
+  ].map(s => [P(s), T_LIGHTING])),
+  // Lighting fixtures removed from the catalog: same model in another colour
+  [P('ll-light-cl-60gu130bg-pendant')]: P('ll-light-cl-60gu130bg-tilt'),
+  [P('ll-light-cl-60gu80wh-1')]: P('ll-light-cl-60gu80wh-2'),
+  [P('ll-light-cl-m101-wh')]: P('ll-light-cl-m101-bk'),
+  [P('ll-light-cl-m106-wh')]: P('ll-light-cl-m106-bk'),
+  [P('ll-light-cl-upr-bz')]: P('ll-light-cl-upr-bg'),
+  [P('ll-light-cl-upr-wh')]: P('ll-light-cl-upr-bg'),
+  [P('ll-light-d66-wh-22w')]: P('ll-light-d66-bk'),
+  [P('ll-light-d68-bk')]: P('ll-light-d68-wh-36w'),
+  [P('ll-light-dl-2025-wh')]: P('ll-light-dl-2025-bk'),
+  [P('ll-light-dl-2026-wh')]: P('ll-light-dl-2026-bk'),
+  [P('ll-light-eb-es2222-bg')]: P('ll-light-eb-es2222-bk'),
+  [P('ll-light-eb-es2222-wh')]: P('ll-light-eb-es2222-bk'),
+  [P('ll-light-eb-es2322-wh')]: P('ll-light-eb-es2322-bk'),
+  [P('ll-light-lh-rod50-wh')]: P('ll-light-lh-rod50-bk'),
+  [P('ll-light-sd-r11-wh')]: P('ll-light-sd-r11-bk'),
+  // …and with no remaining variant: the lighting category
+  ...Object.fromEntries([
+    'cl-40cob300bg-ww-pendant', 'cl-4rwh-ct', 'cl-50cob60wh-track', 'cl-60gu130wh-tilt',
+    'cl-7rwh-ct', 'cl-eye5wh-ww-pendant', 'dl-2014-sh', 'dl-2014-w', 'dl-2023-bg', 'dl-2023-w',
+    'dl-bb020wh-ct', 'dl-bb030wh-ct', 'dl-bb040wh-ct', 'dl-wl158-sh', 'eb-erc2206wh-kit',
+    'hiline09s6wh', 'hiline18s6wh', 'hiprofile150wh-ww', 'lh-15027-bk', 'lh-7027-r5',
+    'lh-7027bk-l3', 'lh-7027bk-r3', 'lh-7027bkbg-l3', 'lh-7027bkbg-l5', 'lh-7027bkbg-r3',
+    'lh-7027whbg-l5', 'lh-7027whbg-r3', 'lh-deco50-wh', 'lh-eyu27-bg', 'lh-eyu27-wh',
+    'lh-m49bk', 'lh-m50bk', 'lh-m51bk', 'lh-m53bk', 'lh-m6-1', 'lh-m6l-3', 'lh-m6r-3',
+    'lh-rb27bb', 'lh-rb27bk', 'lh-style-1', 'lh-style-3', 'lh-tch27-bg', 'lh-tdh27-bg',
+    'lh-vb3-bk', 'lh-vbb27bk', 'lh-vbb27rb', 'tk-50cob150wh', 'tk-62cob170wh', 'tk-94cob190wh',
+    'tk-c10-bk-f', 'tk-c10-wh', 'tk-c20-wh-f', 'tk-ccc-bk', 'tk-ccc-wh', 'tk-cfl-bk',
+    'tk-cll-wh', 'tk-clr-wh', 'tk-cmc-bk', 'tk-p08-bk', 'tk-p08-wh', 'tk-rfl-bk', 'tk-rll-wh',
+    'tk-rlr-bk', 'tk-rmc-wh', 'tkm-55cob120wh-ww', 'tkm-aec-wh', 'tkm-atc-bk', 'tkm-ccc-bk',
+    'tkm-ccc-wh', 'tkm-flat090wh-ww', 'tkm-flat122wh-ww', 'tkm-p150', 'tkm-rcc-wh',
+    'wl-210bg-ct', 'wl-382l-lw-ct', 'wl-3832lw-ww', 'wl-804rc-lwbk-27', 'wl-804rc-lwwh-27',
+  ].map(s => [P('ll-light-' + s), T_LIGHTING])),
+};
+
+const productIds = new Set(products.map(p => p.id));
+let legacyCount = 0;
+for (const [from, to] of Object.entries(LEGACY_REDIRECTS)) {
+  const m = /^\/product\/([^/]+)\/$/.exec(to);
+  if (m && !productIds.has(m[1])) { console.warn(`generate-static: WARNING — legacy redirect target ${to} not found`); continue; }
+  const file = join(DIST, ...from.split('/').filter(Boolean), ...(from.endsWith('/') ? ['index.html'] : []));
+  if (existsSync(file)) { console.warn(`generate-static: WARNING — ${from} already exists, redirect skipped`); continue; }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, redirectPage(to, 'LEDLink'), 'utf8');
+  legacyCount++;
+}
+
+// Old PDF links: GitHub Pages serves a .pdf path as a PDF, so a redirect page
+// can't sit there. Where the datasheet still exists under a new name, the
+// file is served at the old path too.
+const LEGACY_PDFS = {
+  '/datasheets/DS_MPI.pdf': 'MPL_MPI.pdf',
+  '/datasheets/DS_PWMREP4.pdf': 'PWMREP4.pdf',
+  '/wp-content/uploads/2022/10/3D2460.pdf': '3D.pdf',
+  '/wp-content/uploads/2022/10/B24A.pdf': 'B24_IP65.pdf',
+  '/wp-content/uploads/2022/10/DALI1102.pdf': 'DALI1103.pdf',
+  '/wp-content/uploads/2022/10/H24I.pdf': 'H24_IP68.pdf',
+  '/wp-content/uploads/2022/10/N2412L.pdf': 'N2412L.pdf',
+  '/wp-content/uploads/2022/10/PBOXD2.pdf': 'PBOX.pdf',
+  '/wp-content/uploads/2022/10/PUL.pdf': 'PUL.pdf',
+  '/wp-content/uploads/2022/10/QBOXD.pdf': 'QBOX110.pdf',
+  '/wp-content/uploads/2022/10/SLBOX.pdf': 'SLBOX.pdf',
+  '/wp-content/uploads/2022/10/SLBOXD.pdf': 'SLBOXD.pdf',
+  '/wp-content/uploads/2022/11/BRICK-1.pdf': 'BRICK.pdf',
+  '/wp-content/uploads/2022/11/PDMC-2.pdf': 'PDMC.pdf',
+};
+for (const [from, name] of Object.entries(LEGACY_PDFS)) {
+  const src = join(ROOT, 'datasheets', name);
+  if (!existsSync(src)) { console.warn(`generate-static: WARNING — datasheet ${name} not found`); continue; }
+  const dest = join(DIST, ...from.split('/').filter(Boolean));
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(src, dest);
+  legacyCount++;
+}
+console.log(`generate-static: legacy redirects  →  ${legacyCount} old URLs`);
 
 // ── 7b. Guide pages (dist/guides/{slug}/index.html) ─────────────────────────
 // guides.html is a React app, so without JS (AI crawlers) it's an empty page
