@@ -212,6 +212,7 @@ const sitemapStatic = [
   { loc: `${BASE_URL}/guides.html`,  priority: '0.6', changefreq: 'monthly' },
   { loc: `${BASE_URL}/about.html`,   priority: '0.5', changefreq: 'yearly'  },
   { loc: `${BASE_URL}/faq.html`,     priority: '0.5', changefreq: 'monthly' },
+  { loc: `${BASE_URL}/kitchen-led-lighting/`, priority: '0.8', changefreq: 'monthly' },
 ];
 // Product pages don't have a real per-product last-modified date to report —
 // stamping all ~700 of them with today's build date is a false-freshness
@@ -1104,6 +1105,185 @@ for (const pg of PROFILE_PAGES) {
   writeFileSync(join(dir, 'index.html'), buildProfilePage(pg), 'utf8');
 }
 console.log(`generate-static: profile pages  →  dist/profiles/  (${PROFILE_PAGES.length} pages)`);
+
+// ── 7b3. Kitchen landing page (dist/kitchen-led-lighting/index.html) ────────
+// Landing page for private customers searching "פס לד למטבח" and the like,
+// and the target of the kitchen ad group. Every WhatsApp link reports
+// whatsapp_click through SITE_TRACKING; data-track tells the buttons apart.
+const KITCHEN_URL = `${BASE_URL}/kitchen-led-lighting/`;
+const KITCHEN_CSS = `
+  .k-hero{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:center;margin-bottom:8px}
+  .k-hero img{width:100%;height:auto;border-radius:12px;display:block}
+  .k-hero p.sub{font-size:18px;color:#444;margin:0 0 20px}
+  .k-zones{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .k-zone{background:#fff;border:1px solid #E0DDD6;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px}
+  .k-zone h3{margin:0;font-size:18px;font-weight:800}
+  .k-zone p{margin:0;font-size:15px;color:#444}
+  .k-zone .k-prods{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+  .k-zone .k-prods a{display:flex;align-items:center;gap:8px;background:#FAFAF7;border:1px solid #EEEBE4;border-radius:8px;padding:6px 10px;text-decoration:none;font-size:13px;font-weight:600}
+  .k-zone .k-prods a:hover{border-color:#E8A020}
+  .k-zone .k-prods img{width:36px;height:36px;object-fit:contain}
+  .k-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+  .k-steps div{background:#fff;border:1px solid #E0DDD6;border-radius:12px;padding:18px 20px;font-size:15px}
+  .k-steps div::before{counter-increment:s;content:counter(s);display:inline-flex;width:28px;height:28px;border-radius:50%;background:#E8A020;color:#1C1C1C;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
+  .k-steps b{display:block;font-size:16px}
+  .k-note{margin:14px 0 0;font-size:15px;color:#444}
+  .k-faq{max-width:800px;display:flex;flex-direction:column;gap:10px}
+  .k-faq details{background:#fff;border:1px solid #E0DDD6;border-radius:10px;padding:14px 18px}
+  .k-faq summary{font-weight:700;cursor:pointer}
+  .k-faq p{margin:10px 0 0;color:#444}
+  .k-faq a{color:#C4880A;font-weight:600}
+  .k-proof{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+  .k-proof img{width:100%;height:auto;border-radius:12px;display:block}
+  .k-quote{background:#fff;border:1px solid #E0DDD6;border-radius:12px;padding:20px 24px}
+  .k-quote .stars{color:#E8A020;font-size:18px;letter-spacing:2px}
+  .k-quote blockquote{margin:8px 0;font-size:17px}
+  .k-quote small{color:#777}
+  .k-form{background:#1A1A1A;color:#fff;border-radius:12px;padding:24px;max-width:800px}
+  .k-form h2{margin:0 0 6px;color:#fff}
+  .k-form p{margin:0 0 16px;color:#CCC}
+  .k-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .k-fields label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#DDD}
+  .k-fields input,.k-fields select{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #444;background:#2A2A2A;color:#fff}
+  @media (max-width:760px){
+    .k-hero,.k-proof{grid-template-columns:1fr}
+    .k-zones,.k-steps,.k-fields{grid-template-columns:1fr}
+  }
+`;
+
+function buildKitchenPage() {
+  const prod = id => {
+    const p = products.find(x => x.id === id);
+    if (!p) { console.warn(`generate-static: WARNING — kitchen page product ${id} not found`); return ''; }
+    return `<a href="/product/${p.id}/"><img src="/${p.img}" alt="" width="36" height="36" loading="lazy">${escHtml(displayName(p))}</a>`;
+  };
+  const wa = (text, track) =>
+    `href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener" data-track="${track}"`;
+  const title = 'תאורת לד למטבח — פרופילים וסטריפ לד מתחת לארונות ומעל האי';
+  const desc  = 'פרופילי אלומיניום וסטריפ לד למטבח: מתחת לארונות, מעל אי המטבח ושקוע בגבס. ייעוץ בחינם בוואטסאפ, ישירות מהיצרן ברחובות.';
+  const faq = [
+    ['איזה צבע אור מתאים למטבח?',
+     `3000K (לבן חם) נותן אווירה נעימה, ו-4000K (לבן ניטרלי) נוח יותר לעבודה על השיש. להשוואה מלאה: <a href="/guides/color-temperature-guide/">מדריך טמפרטורת צבע</a>.`],
+    ['צריך פרופיל מוגן מים מעל השיש?',
+     `ליד הכיור והכיריים יש אדים והתזות, ולכן מומלץ IP54 ומעלה. בתקרה מספיק IP20. הסבר על הדירוגים: <a href="/guides/ip-rating-guide/">מדריך IP</a>.`],
+    ['אפשר להדליק את התאורה במגע או בחיישן?',
+     'כן. אפשר להוסיף חיישן תנועה או מתג נפרד לתאורת השיש, כך שתדליקו אותה בלי לגעת בתאורה הכללית.'],
+    ['כמה סטריפ וכמה ספק כוח צריך?',
+     `שלחו לנו את אורך הארונות ונרכיב לכם רשימה מלאה. אם תרצו לחשב לבד: <a href="/tools.html">כלי התכנון</a>.`],
+  ];
+  const faqSchema = {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })),
+  };
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [['דף הבית', `${BASE_URL}/`], ['תאורת לד למטבח', KITCHEN_URL]]
+      .map(([n, item], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item })),
+  };
+  const hero = 'projects/led-ceiling-strip-restaurant-parallel.jpg';   // kitchen: under-cabinet strip + island pendant
+  const proof = 'projects/led-office-towers-cornice-night.jpg';        // kitchen: recessed drywall lines
+
+  return `<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escHtml(title)} | LEDLink</title>
+<meta name="description" content="${escHtml(desc)}">
+<link rel="canonical" href="${KITCHEN_URL}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${KITCHEN_URL}">
+<meta property="og:title" content="${escHtml(title)}">
+<meta property="og:description" content="${escHtml(desc)}">
+<meta property="og:image" content="${BASE_URL}/${hero}">
+<meta property="og:locale" content="he_IL">
+<meta property="og:site_name" content="LEDLink">
+${SITE_FONTS}
+${SITE_TRACKING}
+<script type="application/ld+json">${ld(faqSchema)}</script>
+<script type="application/ld+json">${ld(breadcrumbSchema)}</script>
+<style>${SITE_CSS}${KITCHEN_CSS}</style>
+</head>
+<body>
+${SITE_HEADER}
+<main>
+  <nav class="crumbs" aria-label="פירורי לחם"><a href="/">דף הבית</a><span>›</span>תאורת לד למטבח</nav>
+
+  <section class="k-hero">
+    <div>
+      <div class="cat">ללקוחות פרטיים · ישירות מהיצרן</div>
+      <h1>תאורת לד למטבח — מתחת לארונות, מעל האי ובתוך הגבס</h1>
+      <p class="sub">פרופילי אלומיניום וסטריפ לד שנותנים קו אור נקי על השיש. ספרו לנו על המטבח, ונמליץ בדיוק מה להזמין — ייעוץ בחינם בוואטסאפ.</p>
+      <div class="actions">
+        <a class="btn btn-wa" ${wa('שלום LEDLink, אני מתכנן/ת תאורת לד למטבח ואשמח לייעוץ.', 'kitchen_hero')}>שלחו לנו את מידות המטבח בוואטסאפ</a>
+        <a class="btn btn-cat" href="#zones">איזה פרופיל מתאים?</a>
+      </div>
+    </div>
+    <img src="/${hero}" alt="מטבח עם תאורת לד מתחת לארונות וגוף תלוי מעל האי" width="800" height="600" fetchpriority="high">
+  </section>
+
+  <h2 id="zones">שלושה מקומות לתאורת לד במטבח</h2>
+  <div class="k-zones">
+    <div class="k-zone">
+      <h3>מתחת לארונות העליונים</h3>
+      <p>פרופיל דק שנצמד לתחתית הארון, עם מפזר חלבי. האור יורד ישר על השיש — בלי סנוור ובלי נקודות אור.</p>
+      <div class="k-prods">${prod('ledlink-1707')}${prod('ledlink-1013')}${prod('ledlink-1616')}</div>
+    </div>
+    <div class="k-zone">
+      <h3>מעל אי המטבח</h3>
+      <p>פרופיל תלוי שנראה כמו קו אור צף. ההמלצה: אורך של 70%–80% מאורך האי, בגובה 70–85 ס״מ מעל המשטח.</p>
+      <div class="k-prods">${prod('ledlink-tuba60')}</div>
+    </div>
+    <div class="k-zone">
+      <h3>שקוע בגבס או בארון</h3>
+      <p>רק פס אור נקי, בלי פרופיל גלוי. מתכננים אותו לפני עבודות הגבס — כדאי לדבר איתנו כבר בשלב התכנון.</p>
+      <div class="k-prods">${prod('ledlink-5213')}</div>
+    </div>
+  </div>
+
+  <h2>מה צריך לקנות?</h2>
+  <div class="k-steps">
+    <div><b>פרופיל עם מפזר</b>מגן על הסטריפ ומפזר את האור לקו אחיד.</div>
+    <div><b>סטריפ לד</b>סטריפ COB נותן קו אור רציף, בלי נקודות שנראות דרך המפזר.</div>
+    <div><b>ספק כוח</b>לפי האורך וההספק של הסטריפ.</div>
+  </div>
+  <p class="k-note">אין צורך לחשב לבד — שלחו אורך וצבע אור, ואנחנו נרכיב לכם רשימה מלאה.</p>
+
+  <h2>שאלות שכולם שואלים</h2>
+  <div class="k-faq">${faq.map(([q, a]) => `<details><summary>${escHtml(q)}</summary><p>${a}</p></details>`).join('')}</div>
+
+  <h2>לקוחות מספרים</h2>
+  <div class="k-proof">
+    <div class="k-quote">
+      <div class="stars" aria-label="5 כוכבים">★★★★★</div>
+      <blockquote>״קניתי לדים בפרופיל אלומיניום פלוס ספק כוח, השירות המחיר ואיכות המוצר מצויינים, מומלץ בחום!!!״</blockquote>
+      <small>איתן · ביקורת בגוגל · דירוג 5.0 בגוגל</small>
+      <p class="k-note">אפשר גם לבוא לראות ולאסוף: יצירה 19, רחובות.</p>
+    </div>
+    <img src="/${proof}" alt="מטבח עם פרופילי לד שקועים בתקרת הגבס" width="1200" height="863" loading="lazy">
+  </div>
+
+  <form id="lead" class="k-form" style="margin-top:48px" onsubmit="return false">
+    <h2>קבלו רשימת קנייה למטבח שלכם</h2>
+    <p>ממלאים שלושה פרטים, וההודעה נפתחת בוואטסאפ מוכנה לשליחה.</p>
+    <div class="k-fields">
+      <label>אורך הארונות (מטר)<input id="k-len" type="number" min="0.5" step="0.1" inputmode="decimal" placeholder="3.2"></label>
+      <label>איפה התאורה<select id="k-zone"><option>מתחת לארונות</option><option>מעל האי</option><option>שקוע בגבס</option><option>עוד לא יודע/ת</option></select></label>
+      <label>צבע אור<select id="k-cct"><option>3000K לבן חם</option><option>4000K לבן ניטרלי</option><option>עוד לא יודע/ת</option></select></label>
+    </div>
+    <a id="k-send" class="btn btn-wa" ${wa('שלום LEDLink, אני מתכנן/ת תאורת לד למטבח ואשמח לרשימת קנייה.', 'kitchen_form')}>שליחה בוואטסאפ</a>
+  </form>
+</main>
+${SITE_FOOTER}
+<script>(function(){var a=document.getElementById('k-send');function u(){var l=document.getElementById('k-len').value,z=document.getElementById('k-zone').value,c=document.getElementById('k-cct').value;var t='שלום LEDLink, אני מתכנן/ת תאורת לד למטבח ואשמח לרשימת קנייה.\\nאורך: '+(l?l+' מטר':'לא ידוע')+'\\nמיקום: '+z+'\\nצבע אור: '+c;a.href='https://wa.me/${WA_NUMBER}?text='+encodeURIComponent(t);}['k-len','k-zone','k-cct'].forEach(function(i){var e=document.getElementById(i);e.addEventListener('input',u);e.addEventListener('change',u);});u();})();</script>
+</body>
+</html>`;
+}
+
+mkdirSync(join(DIST, 'kitchen-led-lighting'), { recursive: true });
+writeFileSync(join(DIST, 'kitchen-led-lighting', 'index.html'), buildKitchenPage(), 'utf8');
+console.log('generate-static: kitchen landing  →  dist/kitchen-led-lighting/');
 
 // ── 7c. tools.html static content ───────────────────────────────────────────
 // The calculators are a React app: without JS the page is empty. Inject what
